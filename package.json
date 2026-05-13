@@ -3,10 +3,18 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "scrape": "bun run index.ts",
+    "start": "bun run server.ts"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },
   "peerDependencies": {
     "typescript": "^5"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.8.0",
+    "node-html-parser": "^7.1.0"
   }
 }

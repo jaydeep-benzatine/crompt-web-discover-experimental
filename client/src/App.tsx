@@ -203,7 +203,7 @@ function App() {
               ))}
             </div>
             <div ref={sentinelRef} className="scroll-sentinel" aria-hidden="true" />
-            <div className="loading-more">{loadingMore ? 'Loading more stories...' : hasMore ? 'Scroll for more' : 'You’re all caught up'}</div>
+            <div className="loading-more">{loadingMore ? 'Loading more stories...' : hasMore ? 'Scroll for more' : "You're all caught up"}</div>
           </>
         )}
       </section>

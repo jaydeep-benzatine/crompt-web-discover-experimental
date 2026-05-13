@@ -1,181 +1,131 @@
-import Database from 'bun:sqlite';
-import { scrapeAll } from './scraper.ts';
+import cors from 'cors';
+import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getStories, getUniqueCategories } from './db.js';
+import { scrapeAll } from './scraper.js';
 
-const db = new Database('discover.db');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const port = Number(process.env.PORT ?? 3000);
+const host = process.env.HOST ?? '127.0.0.1';
+const scrapeIntervalMinutes = Number(process.env.SCRAPE_INTERVAL_MINUTES ?? 15);
+const enableScraper = process.env.ENABLE_SCRAPER === 'true';
+const clientDist = path.resolve(__dirname, '../client/dist');
 
-export type DiscoverItem = {
-  id: number;
-  source: string;
-  sourceUrl: string;
-  itemUrl: string;
-  title: string;
-  description: string;
-  thumbnail: string | null;
-  publishedAt: string | null;
-  category: string[];
-  scrapedAt: string;
-};
+function asNumber(value: unknown, fallback: number) {
+  if (typeof value !== 'string') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
 
-const jsonHeaders = new Headers({
-  'Content-Type': 'application/json',
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-});
-
-function parseRow(row: any): DiscoverItem {
-  return {
-    id: row.id,
-    source: row.source,
-    sourceUrl: row.sourceUrl,
-    itemUrl: row.itemUrl,
-    title: row.title,
-    description: row.description,
-    thumbnail: row.thumbnail,
-    publishedAt: row.publishedAt,
-    category: JSON.parse(row.category ?? '[]'),
-    scrapedAt: row.scrapedAt,
+const asyncHandler =
+  (handler: RequestHandler): RequestHandler =>
+  (request, response, next) => {
+    Promise.resolve(handler(request, response, next)).catch(next);
   };
-}
-
-function getUniqueCategories(): string[] {
-  const rows = db.query('SELECT category FROM discover').all() as Array<{
-    category: string;
-  }>;
-  const categorySet = new Set<string>();
-
-  for (const row of rows) {
-    const categories = JSON.parse(row.category ?? '[]');
-    if (Array.isArray(categories)) {
-      for (const category of categories) {
-        categorySet.add(String(category).toLowerCase());
-      }
-    }
-  }
-
-  return ['all', ...Array.from(categorySet).sort()];
-}
-
-type StoryQueryOptions = {
-  category?: string;
-  search?: string;
-  limit?: number;
-  offset?: number;
-};
-
-function getStories(options: StoryQueryOptions = {}) {
-  const category = options.category?.trim().toLowerCase();
-  const search = options.search?.trim().toLowerCase();
-  const limit = Number.isFinite(options.limit)
-    ? Math.max(1, Math.min(50, Math.floor(options.limit ?? 10)))
-    : 10;
-  const offset = Number.isFinite(options.offset)
-    ? Math.max(0, Math.floor(options.offset ?? 0))
-    : 0;
-
-  const conditions: string[] = [];
-  const params: Array<string | number> = [];
-
-  if (category && category !== 'all') {
-    conditions.push(
-      'EXISTS (SELECT 1 FROM json_each(d.category) WHERE lower(value) = ?)',
-    );
-    params.push(category);
-  }
-
-  if (search) {
-    conditions.push(
-      "(lower(d.title) LIKE ? OR lower(COALESCE(d.description, '')) LIKE ? OR lower(d.source) LIKE ?)",
-    );
-    const term = `%${search}%`;
-    params.push(term, term, term);
-  }
-
-  const whereClause = conditions.length
-    ? `WHERE ${conditions.join(' AND ')}`
-    : '';
-  const query = `
-    SELECT d.id, d.source, d.sourceUrl, d.itemUrl, d.title, d.description, d.thumbnail, d.publishedAt, d.category, d.scrapedAt
-    FROM discover d
-    ${whereClause}
-    ORDER BY d.publishedAt DESC, d.scrapedAt DESC
-    LIMIT ? OFFSET ?
-  `;
-
-  const rows = db.query(query).all(...params, limit + 1, offset);
-  const stories = rows.slice(0, limit).map(parseRow);
-  return {
-    stories,
-    hasMore: rows.length > limit,
-    nextOffset: offset + stories.length,
-  };
-}
-
-const SCRAPE_INTERVAL_MINUTES = 15;
 
 async function runScraperCycle() {
+  const startedAt = Date.now();
+  console.info(`[scraper] cycle started at ${new Date().toISOString()}`);
+
   try {
-    console.log(`Running scraper cycle at ${new Date().toISOString()}`);
-    // await scrapeAll();
+    const items = await scrapeAll();
+    console.info(
+      `[scraper] cycle finished with ${items.length} item(s) in ${Date.now() - startedAt}ms`,
+    );
   } catch (error) {
     console.error(
-      'Periodic scraper failed:',
+      '[scraper] cycle failed:',
       error instanceof Error ? error.message : error,
     );
   }
 }
 
-async function handleRequest(request: Request) {
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { headers: jsonHeaders });
-  }
+const app = express();
 
-  const url = new URL(request.url);
+app.disable('x-powered-by');
+app.use(cors());
+app.use(express.json());
 
-  if (url.pathname === '/categories' && request.method === 'GET') {
-    return new Response(JSON.stringify({ categories: getUniqueCategories() }), {
-      headers: jsonHeaders,
-    });
-  }
-
-  if (url.pathname === '/stories' && request.method === 'GET') {
-    const category = url.searchParams.get('category') ?? 'all';
-    const search = url.searchParams.get('q') ?? '';
-    const limit = Number(url.searchParams.get('limit') ?? '10');
-    const offset = Number(url.searchParams.get('offset') ?? '0');
-    return new Response(
-      JSON.stringify(getStories({ category, search, limit, offset })),
-      {
-        headers: jsonHeaders,
-      },
+app.use((request, response, next) => {
+  const startedAt = Date.now();
+  response.on('finish', () => {
+    console.info(
+      `[http] ${request.method} ${request.originalUrl} ${response.statusCode} ${Date.now() - startedAt}ms`,
     );
-  }
+  });
+  next();
+});
 
-  if (url.pathname === '/search' && request.method === 'GET') {
-    const q = url.searchParams.get('q') ?? '';
-    const category = url.searchParams.get('category') ?? 'all';
-    const limit = Number(url.searchParams.get('limit') ?? '10');
-    const offset = Number(url.searchParams.get('offset') ?? '0');
-    return new Response(
-      JSON.stringify(getStories({ category, search: q, limit, offset })),
-      {
-        headers: jsonHeaders,
-      },
-    );
-  }
+app.get('/health', (_request, response) => {
+  response.json({ ok: true, timestamp: new Date().toISOString() });
+});
 
-  return new Response(JSON.stringify({ error: 'Not found' }), {
-    status: 404,
-    headers: jsonHeaders,
+app.get('/categories', (_request, response) => {
+  response.json({ categories: getUniqueCategories() });
+});
+
+app.get('/stories', (request, response) => {
+  response.json(
+    getStories({
+      category: String(request.query.category ?? 'all'),
+      search: String(request.query.q ?? ''),
+      limit: asNumber(request.query.limit, 10),
+      offset: asNumber(request.query.offset, 0),
+    }),
+  );
+});
+
+app.get('/search', (request, response) => {
+  response.json(
+    getStories({
+      category: String(request.query.category ?? 'all'),
+      search: String(request.query.q ?? ''),
+      limit: asNumber(request.query.limit, 10),
+      offset: asNumber(request.query.offset, 0),
+    }),
+  );
+});
+
+app.post(
+  '/scrape',
+  asyncHandler(async (_request, response) => {
+    const items = await scrapeAll();
+    response.json({ saved: items.length });
+  }),
+);
+
+if (existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/.*/, (_request, response) => {
+    response.sendFile(path.join(clientDist, 'index.html'));
   });
 }
 
-console.log('Starting Bun API at http://localhost:3000');
+const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
+  console.error('[http] request failed:', error);
+  response.status(500).json({ error: 'Internal server error' });
+};
 
-// runScraperCycle();
-// setInterval(runScraperCycle, SCRAPE_INTERVAL_MINUTES * 60 * 1000);
+app.use(errorHandler);
 
-Bun.serve({
-  port: 3000,
-  fetch: handleRequest,
+const server = app.listen(port, host, () => {
+  console.info(`API listening on http://${host}:${port}`);
+
+  if (enableScraper) {
+    void runScraperCycle();
+    setInterval(runScraperCycle, scrapeIntervalMinutes * 60 * 1000);
+  }
 });
+
+function shutdown(signal: NodeJS.Signals) {
+  console.info(`[process] received ${signal}, shutting down`);
+  server.close(() => {
+    process.exit(0);
+  });
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

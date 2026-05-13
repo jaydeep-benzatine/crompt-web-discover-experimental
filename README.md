@@ -1,30 +1,78 @@
 # web-intrest-scraper
 
-A Bun-based web scraper that reads a hardcoded source list, extracts feed or HTML metadata, and stores results in `discover.db` using `bun:sqlite`.
+A small news discovery app with a React/Vite client, an Express API, a feed scraper, and a SQLite database.
 
-To install dependencies:
+The project uses Bun for package management and script running during development. Production runs on Node.js.
+
+## Requirements
+
+- Bun 1.3+
+- Node.js 24+
+
+Node 24 is required because the API uses the built-in `node:sqlite` module.
+
+## Setup
 
 ```bash
 bun install
 ```
 
-To run the scraper:
+## Development
+
+Start the API:
 
 ```bash
-bun run index.ts
+bun run dev
 ```
 
-To start the API server:
+Start the client from the `client` folder:
+
+```bash
+bun run dev
+```
+
+The Vite dev server proxies `/categories`, `/stories`, and `/search` to the API on port `3000`.
+
+## Scraping
+
+Run one scraper cycle:
+
+```bash
+bun run scrape
+```
+
+The scraper:
+
+- Fetches RSS first and falls back to page metadata.
+- Uses per-request timeouts so one slow source cannot block the run.
+- Scrapes sources in small concurrent batches.
+- Upserts stories into `discover.db`.
+
+## Production
+
+Build the API and client:
+
+```bash
+bun run build
+```
+
+Start the compiled Express server with Node:
 
 ```bash
 bun run start
 ```
 
-The API exposes:
-- `GET /categories` — returns all available story categories
-- `GET /stories?category=all` — returns all stories
-- `GET /stories?category=<category>` — returns stories filtered by category
+Useful environment variables:
 
-The scraper writes a SQLite database file named `discover.db` in the project root.
+- `PORT`: API port, default `3000`.
+- `HOST`: API host, default `127.0.0.1`.
+- `ENABLE_SCRAPER`: set to `true` to run scraper cycles inside the API process.
+- `SCRAPE_INTERVAL_MINUTES`: scraper interval when `ENABLE_SCRAPER=true`, default `15`.
 
-This project was created using `bun init`. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+## API
+
+- `GET /health`
+- `GET /categories`
+- `GET /stories?category=all&limit=10&offset=0`
+- `GET /search?q=<term>&category=all&limit=10&offset=0`
+- `POST /scrape`

@@ -1,5 +1,5 @@
 import { sites, type SiteConfig } from "./config.ts";
-import { DiscoverItem, saveItems } from "./db.ts";
+import { type DiscoverItem, saveItems } from "./db.ts";
 import { XMLParser } from "fast-xml-parser";
 import { parse as parseHtmlDocument } from "node-html-parser";
 
@@ -15,6 +15,12 @@ const xmlParser = new XMLParser({
 
 function normalizeText(value: string | null | undefined) {
   return value?.trim().replace(/\s+/g, " ") ?? "";
+}
+
+function stripHtmlTags(value: string | null | undefined) {
+  if (!value) return "";
+  const doc = parseHtmlDocument(`<div>${value}</div>`);
+  return normalizeText(doc.textContent ?? "");
 }
 
 function resolveUrl(raw: string | null, base: string): string | null {
@@ -61,12 +67,12 @@ function parseRss(xmlText: string, baseUrl: string, defaultSource: string, categ
   for (const item of items) {
     if (results.length >= MAX_ITEMS_PER_SOURCE) break;
 
-    const title = normalizeText(item.title?.["#text"] ?? item.title ?? "");
+    const title = stripHtmlTags(item.title?.["#text"] ?? item.title ?? "");
     const link = resolveUrl(
       item.link?.["@_href"] ?? item.link?.["#text"] ?? item.link?.href ?? item.guid?.["#text"] ?? item.guid ?? item.link,
       baseUrl,
     );
-    const description = normalizeText(
+    const description = stripHtmlTags(
       item.description?.["#text"] ?? item.description ?? item.summary?.["#text"] ?? item.summary ?? item["content:encoded"]?.["#text"] ?? item["content:encoded"] ?? "",
     );
     const rawThumbnail =
@@ -101,21 +107,19 @@ function parseRss(xmlText: string, baseUrl: string, defaultSource: string, categ
 function parseHtml(htmlText: string, site: SiteConfig): DiscoverItem[] {
   const doc = parseHtmlDocument(htmlText);
 
-  const title =
-    normalizeText(
-      doc.querySelector("meta[property='og:title']")?.getAttribute("content") ||
-        doc.querySelector("meta[name='twitter:title']")?.getAttribute("content") ||
-        doc.querySelector("title")?.text ||
-        site.name,
-    );
+  const title = stripHtmlTags(
+    doc.querySelector("meta[property='og:title']")?.getAttribute("content") ||
+      doc.querySelector("meta[name='twitter:title']")?.getAttribute("content") ||
+      doc.querySelector("title")?.text ||
+      site.name,
+  );
 
-  const description =
-    normalizeText(
-      doc.querySelector("meta[property='og:description']")?.getAttribute("content") ||
-        doc.querySelector("meta[name='description']")?.getAttribute("content") ||
-        doc.querySelector("meta[name='twitter:description']")?.getAttribute("content") ||
-        "",
-    );
+  const description = stripHtmlTags(
+    doc.querySelector("meta[property='og:description']")?.getAttribute("content") ||
+      doc.querySelector("meta[name='description']")?.getAttribute("content") ||
+      doc.querySelector("meta[name='twitter:description']")?.getAttribute("content") ||
+      "",
+  );
 
   const rawThumbnail =
     doc.querySelector("meta[property='og:image']")?.getAttribute("content") ||
@@ -181,3 +185,6 @@ export async function scrapeAll() {
   console.log(`Saved ${count} items into discover.db`);
   return allItems;
 }
+
+
+scrapeAll()

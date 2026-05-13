@@ -18,6 +18,13 @@
   box-shadow: 0 24px 70px rgba(2, 6, 23, 0.35);
 }
 
+.hero-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+
 .hero-copy {
   display: grid;
   gap: 10px;
@@ -79,6 +86,31 @@
   color: #082f49;
   font-weight: 700;
   cursor: pointer;
+}
+
+.scrape-button {
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.scrape-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.5);
+  background: rgba(15, 23, 42, 0.92);
+}
+
+.scrape-button:disabled {
+  opacity: 0.72;
+  cursor: wait;
 }
 
 .toolbar-panel {
@@ -242,6 +274,60 @@
   font-size: 0.94rem;
 }
 
+.story-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.story-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 42%,
+    transparent 68%
+  );
+  transform: translateX(-120%);
+  animation: shimmer 1.35s infinite;
+}
+
+.skeleton-block,
+.skeleton-line {
+  background: linear-gradient(90deg, rgba(51, 65, 85, 0.85), rgba(71, 85, 105, 0.95), rgba(51, 65, 85, 0.85));
+  background-size: 200% 100%;
+  border-radius: 12px;
+}
+
+.skeleton-block {
+  height: 100%;
+  min-height: 180px;
+}
+
+.skeleton-line {
+  height: 12px;
+}
+
+.skeleton-line--short {
+  width: 42%;
+}
+
+.skeleton-line--wide {
+  width: 88%;
+}
+
+.skeleton-line--tiny {
+  width: 38%;
+  height: 10px;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(120%);
+  }
+}
+
 @media (max-width: 720px) {
   .app-shell {
     padding: 16px 14px 32px;
@@ -249,6 +335,10 @@
 
   .hero-panel {
     padding: 20px;
+  }
+
+  .hero-controls {
+    grid-template-columns: 1fr;
   }
 
   .search-bar {

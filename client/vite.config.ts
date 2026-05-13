@@ -8,20 +8,4 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
-  server: {
-    proxy: {
-      '/categories': {
-        target: 'http://127.0.0.1:3000',
-        changeOrigin: true,
-      },
-      '/stories': {
-        target: 'http://127.0.0.1:3000',
-        changeOrigin: true,
-      },
-      '/search': {
-        target: 'http://127.0.0.1:3000',
-        changeOrigin: true,
-      },
-    },
-  },
 })

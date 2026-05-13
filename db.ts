@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3';
 
 export type DiscoverItem = {
   source: string;
@@ -35,7 +35,7 @@ export type StoryPage = {
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
-const db = new DatabaseSync('discover.db');
+const db = new Database('discover.db');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS discover (

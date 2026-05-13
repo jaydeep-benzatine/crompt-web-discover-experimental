@@ -60,4 +60,40 @@ export const sites: SiteConfig[] = [
     rss: 'https://css-tricks.com/feed/',
     categories: ['web-development', 'webdev'],
   },
+  {
+    name: 'NDTV - Business',
+    url: 'https://feeds.feedburner.com/ndtvprofit-latest',
+    rss: 'https://feeds.feedburner.com/ndtvprofit-latest',
+    categories: ['business'],
+  },
+  {
+    name: 'NDTV - Cricket',
+    url: 'https://feeds.feedburner.com/ndtvsports-cricket',
+    rss: 'https://feeds.feedburner.com/ndtvsports-cricket',
+    categories: ['business'],
+  },
+  {
+    name: 'NDTV - Cities',
+    url: 'https://feeds.feedburner.com/ndtvnews-cities-news',
+    rss: 'https://feeds.feedburner.com/ndtvnews-cities-news',
+    categories: ['business'],
+  },
+  {
+    name: 'NDTV - Health',
+    url: 'https://feeds.feedburner.com/ndtvcooks-latest',
+    rss: 'https://feeds.feedburner.com/ndtvcooks-latest',
+    categories: ['business'],
+  },
+  {
+    name: 'NDTV - Movies',
+    url: 'https://feeds.feedburner.com/ndtvmovies-latest',
+    rss: 'https://feeds.feedburner.com/ndtvmovies-latest',
+    categories: ['business'],
+  },
+  {
+    name: 'NDTV - Tech',
+    url: 'https://feeds.feedburner.com/gadgets360-latest',
+    rss: 'https://feeds.feedburner.com/gadgets360-latest',
+    categories: ['business'],
+  },
 ];

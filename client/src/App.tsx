@@ -1,133 +1,120 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, fetchCategories, fetchStories, triggerScrape, type Story } from './api'
 import './App.css'
-
-type Story = {
-  id: number
-  source: string
-  sourceUrl: string
-  itemUrl: string
-  title: string
-  description: string
-  thumbnail: string | null
-  publishedAt: string | null
-  category: string[]
-  scrapedAt: string
-}
-
-type CategoriesResponse = {
-  categories: string[]
-}
-
-type StoriesResponse = {
-  stories: Story[]
-  hasMore: boolean
-  nextOffset: number
-}
 
 const PAGE_SIZE = 10
 
-function App() {
-  const [categories, setCategories] = useState<string[]>(['all'])
+function formatCategoryLabel(value: string) {
+  if (value === 'all') return 'All'
+  return value
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
+function StorySkeleton() {
+  return (
+    <article className="story-card story-skeleton">
+      <div className="story-image skeleton-block" />
+      <div className="story-body">
+        <div className="skeleton-line skeleton-line--short" />
+        <div className="skeleton-line" />
+        <div className="skeleton-line skeleton-line--wide" />
+      </div>
+      <div className="story-meta">
+        <span className="skeleton-line skeleton-line--tiny" />
+        <span className="skeleton-line skeleton-line--tiny" />
+      </div>
+    </article>
+  )
+}
+
+export default function App() {
+  const queryClient = useQueryClient()
   const [activeCategory, setActiveCategory] = useState('all')
-  const [stories, setStories] = useState<Story[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [hasMore, setHasMore] = useState(true)
-  const [offset, setOffset] = useState(0)
-  const sentinelRef = useRef<HTMLDivElement | null>(null)
-  const activeRequestId = useRef(0)
+  const [sentinelNode, setSentinelNode] = useState<HTMLDivElement | null>(null)
 
-  const fetchCategories = async () => {
-    setError(null)
-    try {
-      const response = await fetch('/categories')
-      if (!response.ok) throw new Error('Failed to load categories')
-      const data = (await response.json()) as CategoriesResponse
-      setCategories(data.categories)
-      if (!data.categories.includes(activeCategory)) {
-        setActiveCategory('all')
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to fetch categories')
-    }
-  }
-
-  const fetchStories = async (params: { category: string; search: string; offset: number; append: boolean }) => {
-    const requestId = ++activeRequestId.current
-    const { category, search, offset, append } = params
-    if (append) {
-      setLoadingMore(true)
-    } else {
-      setLoading(true)
-      setStories([])
-      setOffset(0)
-    }
-    setError(null)
-    try {
-      const endpoint = search.trim()
-        ? `/search?category=${encodeURIComponent(category)}&q=${encodeURIComponent(search)}&limit=${PAGE_SIZE}&offset=${offset}`
-        : `/stories?category=${encodeURIComponent(category)}&limit=${PAGE_SIZE}&offset=${offset}`
-      const response = await fetch(endpoint)
-      if (!response.ok) throw new Error('Failed to load stories')
-      const data = (await response.json()) as StoriesResponse
-      if (requestId !== activeRequestId.current) return
-      setStories((current) => (append ? [...current, ...data.stories] : data.stories))
-      setHasMore(data.hasMore)
-      setOffset(data.nextOffset)
-    } catch (err) {
-      if (requestId === activeRequestId.current) {
-        setError(err instanceof Error ? err.message : 'Unable to fetch stories')
-      }
-    } finally {
-      if (requestId === activeRequestId.current) {
-        setLoading(false)
-        setLoadingMore(false)
-      }
-    }
-  }
+  const categoriesQuery = useQuery({
+    queryKey: ['categories'],
+    queryFn: fetchCategories,
+    staleTime: 5 * 60 * 1000,
+    retry: 2,
+  })
 
   useEffect(() => {
-    fetchCategories()
-  }, [])
+    const categories = categoriesQuery.data?.categories ?? []
+    if (categories.length && !categories.includes(activeCategory)) {
+      setActiveCategory('all')
+    }
+  }, [activeCategory, categoriesQuery.data?.categories])
 
   useEffect(() => {
-    const timeout = setTimeout(() => {
+    const timeout = window.setTimeout(() => {
       setQuery(searchTerm.trim())
     }, 300)
 
-    return () => clearTimeout(timeout)
+    return () => window.clearTimeout(timeout)
   }, [searchTerm])
 
-  useEffect(() => {
-    fetchStories({ category: activeCategory, search: query, offset: 0, append: false })
-  }, [activeCategory, query])
+  const storiesQuery = useInfiniteQuery({
+    queryKey: ['stories', activeCategory, query],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      fetchStories({
+        category: activeCategory,
+        search: query,
+        offset: pageParam,
+        limit: PAGE_SIZE,
+      }),
+    getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextOffset : undefined),
+    staleTime: 30 * 1000,
+    retry: 2,
+  })
 
-  useEffect(() => {
-    const node = sentinelRef.current
-    if (!node || loading || loadingMore || !hasMore) return
+  const scrapeMutation = useMutation({
+    mutationFn: triggerScrape,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['categories'] })
+      await queryClient.invalidateQueries({ queryKey: ['stories'] })
+    },
+  })
 
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting && !loadingMore && hasMore) {
-        fetchStories({ category: activeCategory, search: query, offset, append: true })
-      }
-    }, { rootMargin: '400px 0px' })
-
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [activeCategory, query, offset, hasMore, loading, loadingMore])
+  const stories = useMemo(
+    () => storiesQuery.data?.pages.flatMap((page) => page.stories) ?? [],
+    [storiesQuery.data?.pages],
+  )
 
   const activeLabel = useMemo(() => {
     if (query.trim()) return `Search results for "${query.trim()}"`
-    return activeCategory === 'all' ? 'All stories' : `Category: ${activeCategory}`
+    return activeCategory === 'all' ? 'All stories' : `Category: ${formatCategoryLabel(activeCategory)}`
   }, [activeCategory, query])
+
+  const loading = categoriesQuery.isLoading || storiesQuery.isLoading
+  const loadingMore = storiesQuery.isFetchingNextPage
+  const scraping = scrapeMutation.isPending
+  const error = categoriesQuery.error ?? storiesQuery.error ?? scrapeMutation.error
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setQuery(searchTerm.trim())
   }
+
+  useEffect(() => {
+    if (!sentinelNode || storiesQuery.isLoading || !storiesQuery.hasNextPage || storiesQuery.isFetchingNextPage) return
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        void storiesQuery.fetchNextPage()
+      }
+    }, { rootMargin: '400px 0px' })
+
+    observer.observe(sentinelNode)
+    return () => observer.disconnect()
+  }, [sentinelNode, storiesQuery.hasNextPage, storiesQuery.isFetchingNextPage, storiesQuery.isLoading, storiesQuery.fetchNextPage, stories.length])
 
   return (
     <div className="app-shell">
@@ -140,28 +127,39 @@ function App() {
           </p>
         </div>
 
-        <form className="search-bar" onSubmit={handleSubmit}>
-          <input
-            type="search"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search titles, descriptions, or sources"
-            aria-label="Search stories"
-          />
-          <button type="submit">Search</button>
-        </form>
+        <div className="hero-controls">
+          <form className="search-bar" onSubmit={handleSubmit}>
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search titles, descriptions, or sources"
+              aria-label="Search stories"
+            />
+            <button type="submit">Search</button>
+          </form>
+
+          <button
+            type="button"
+            className="scrape-button"
+            onClick={() => scrapeMutation.mutate()}
+            disabled={scraping}
+          >
+            {scraping ? 'Scraping...' : 'Scrape new news'}
+          </button>
+        </div>
       </header>
 
       <section className="toolbar-panel">
         <div className="tabs-panel">
-          {categories.map((category) => (
+          {(categoriesQuery.data?.categories ?? ['all']).map((category) => (
             <button
               key={category}
               type="button"
               className={category === activeCategory ? 'tab active' : 'tab'}
               onClick={() => setActiveCategory(category)}
             >
-              {category}
+              {formatCategoryLabel(category)}
             </button>
           ))}
         </div>
@@ -175,15 +173,21 @@ function App() {
 
       <section className="content-panel">
         {error ? (
-          <div className="message error">{error}</div>
-        ) : loading ? (
-          <div className="message">Fetching content...</div>
+          <div className="message error">
+            {error instanceof ApiError ? error.message : 'Something went wrong'}
+          </div>
+        ) : loading || scrapeMutation.isPending ? (
+          <div className="story-grid">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <StorySkeleton key={index} />
+            ))}
+          </div>
         ) : stories.length === 0 ? (
           <div className="message">No stories available for this view.</div>
         ) : (
           <>
             <div className="story-grid">
-              {stories.map((story) => (
+              {stories.map((story: Story) => (
                 <article key={story.id} className="story-card">
                   <a href={story.itemUrl} target="_blank" rel="noreferrer" className="story-link">
                     <div className="story-image">
@@ -197,18 +201,16 @@ function App() {
                   </a>
                   <div className="story-meta">
                     <span>{story.publishedAt ? new Date(story.publishedAt).toLocaleString() : 'No publish date'}</span>
-                    <span>{story.category.join(', ')}</span>
+                    <span>{story.category.map(formatCategoryLabel).join(', ')}</span>
                   </div>
                 </article>
               ))}
             </div>
-            <div ref={sentinelRef} className="scroll-sentinel" aria-hidden="true" />
-            <div className="loading-more">{loadingMore ? 'Loading more stories...' : hasMore ? 'Scroll for more' : "You're all caught up"}</div>
+            <div className="scroll-sentinel" ref={setSentinelNode} aria-hidden="true" />
+            <div className="loading-more">{loadingMore ? 'Loading more stories...' : storiesQuery.hasNextPage ? 'Scroll for more' : "You're all caught up"}</div>
           </>
         )}
       </section>
     </div>
   )
 }
-
-export default App

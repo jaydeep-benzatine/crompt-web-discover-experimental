@@ -262,3 +262,5 @@ export async function scrapeAll() {
   );
   return allItems;
 }
+
+scrapeAll();

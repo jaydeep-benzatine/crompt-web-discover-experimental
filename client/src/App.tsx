@@ -94,6 +94,14 @@ function App() {
   }, [])
 
   useEffect(() => {
+    const timeout = setTimeout(() => {
+      setQuery(searchTerm.trim())
+    }, 300)
+
+    return () => clearTimeout(timeout)
+  }, [searchTerm])
+
+  useEffect(() => {
     fetchStories({ category: activeCategory, search: query, offset: 0, append: false })
   }, [activeCategory, query])
 

@@ -48,10 +48,16 @@ export const sites: SiteConfig[] = [
     rss: 'https://lwn.net/headlines/newrss',
     categories: ['technology', 'startup'],
   },
-  // {
-  //   name: 'Reuters',
-  //   url: 'http://feeds.reuters.com/Reuters/worldNews',
-  //   url: 'http://feeds.reuters.com/Reuters/worldNews',
-  //   categories: ['technology', 'startup', 'world'],
-  // },
+  {
+    name: 'Reuters',
+    url: 'https://cdn.feedcontrol.net/8/1114-wioSIX3uu8MEj.xml',
+    rss: 'https://cdn.feedcontrol.net/8/1114-wioSIX3uu8MEj.xml',
+    categories: ['business', 'startup', 'world'],
+  },
+  {
+    name: 'CSS Tricks',
+    url: 'https://css-tricks.com',
+    rss: 'https://css-tricks.com/feed/',
+    categories: ['web-development', 'webdev'],
+  },
 ];

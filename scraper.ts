@@ -4,6 +4,7 @@ import { XMLParser } from "fast-xml-parser";
 import { parse as parseHtmlDocument } from "node-html-parser";
 
 const MAX_ITEMS_PER_SOURCE = 5;
+const FETCH_TIMEOUT_MS = 15_000;
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
@@ -38,17 +39,21 @@ function ensureArray<T>(value: T | T[] | undefined): T[] {
 }
 
 async function fetchText(url: string) {
+  const startedAt = Date.now();
+  console.log(`[fetch] GET ${url}`);
   const response = await fetch(url, {
     headers: {
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "User-Agent": "BunWebScraper/1.0",
     },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
   }
 
+  console.log(`[fetch] ${url} -> ${response.status} in ${Date.now() - startedAt}ms`);
   return {
     text: await response.text(),
     contentType: response.headers.get("content-type") ?? "",
@@ -56,6 +61,7 @@ async function fetchText(url: string) {
 }
 
 function parseRss(xmlText: string, baseUrl: string, defaultSource: string, categories: string[]): DiscoverItem[] {
+  console.log(`[parse-rss] ${defaultSource} feed size=${xmlText.length}`);
   const feed = xmlParser.parse(xmlText);
   const items =
     (feed?.rss?.channel?.item && ensureArray(feed.rss.channel.item)) ||
@@ -101,10 +107,12 @@ function parseRss(xmlText: string, baseUrl: string, defaultSource: string, categ
     });
   }
 
+  console.log(`[parse-rss] ${defaultSource} parsed ${results.length} item(s)`);
   return results;
 }
 
 function parseHtml(htmlText: string, site: SiteConfig): DiscoverItem[] {
+  console.log(`[parse-html] ${site.name} page size=${htmlText.length}`);
   const doc = parseHtmlDocument(htmlText);
 
   const title = stripHtmlTags(
@@ -146,16 +154,21 @@ function parseHtml(htmlText: string, site: SiteConfig): DiscoverItem[] {
 
 export async function scrapeSite(site: SiteConfig) {
   const urlToFetch = site.rss ?? site.url;
+  const startedAt = Date.now();
+  console.log(`[site] start ${site.name} (${urlToFetch})`);
 
   try {
     const { text, contentType } = await fetchText(urlToFetch);
     const isXml = contentType.includes("xml") || urlToFetch.endsWith(".xml") || text.trim().startsWith("<?xml");
+    console.log(`[site] ${site.name} content-type=${contentType || "unknown"} xml=${isXml}`);
 
     if (isXml) {
       const rssItems = parseRss(text, site.url, site.name, site.categories);
       if (rssItems.length > 0) {
+        console.log(`[site] done ${site.name} via rss in ${Date.now() - startedAt}ms`);
         return rssItems;
       }
+      console.log(`[site] ${site.name} rss returned 0 items, falling back to html`);
     }
   } catch (error) {
     console.warn(`RSS fetch failed for ${site.name} (${urlToFetch}):`, error instanceof Error ? error.message : error);
@@ -164,15 +177,18 @@ export async function scrapeSite(site: SiteConfig) {
   try {
     const { text } = await fetchText(site.url);
     const htmlItems = parseHtml(text, site);
+    console.log(`[site] done ${site.name} via html in ${Date.now() - startedAt}ms`);
     return htmlItems;
   } catch (error) {
     console.error(`HTML fallback failed for ${site.name} (${site.url}):`, error instanceof Error ? error.message : error);
+    console.log(`[site] failed ${site.name} after ${Date.now() - startedAt}ms`);
     return [];
   }
 }
 
 export async function scrapeAll() {
   const allItems: DiscoverItem[] = [];
+  const startedAt = Date.now();
 
   for (const site of sites) {
     console.log(`Scraping ${site.name}...`);
@@ -182,9 +198,8 @@ export async function scrapeAll() {
   }
 
   const count = saveItems(allItems);
-  console.log(`Saved ${count} items into discover.db`);
+  console.log(`Saved ${count} items into discover.db in ${Date.now() - startedAt}ms`);
   return allItems;
 }
 
-
-scrapeAll()
+scrapeAll();

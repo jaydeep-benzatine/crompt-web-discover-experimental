@@ -12,6 +12,7 @@ const configSchema = z.object({
   scraperConcurrency: z.coerce.number().int().positive().default(3),
   scraperFetchTimeoutMs: z.coerce.number().int().positive().default(15_000),
   scraperMaxItemsPerSource: z.coerce.number().int().positive().default(10),
+  scraperContentFetchConcurrency: z.coerce.number().int().positive().default(2),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

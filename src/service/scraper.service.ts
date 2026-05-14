@@ -6,6 +6,7 @@ import { getDatabase } from '../db/database.js';
 import type { DiscoverItem } from './discover.service.js';
 import { saveDiscoverItems } from './discover.service.js';
 import { getEnv } from '../config/env.js';
+import { jitterDelay } from '../utils/delay.js';
 
 const env = getEnv();
 
@@ -54,13 +55,28 @@ function chunk<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
+const BROWSER_HEADERS = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  Accept:
+    'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Accept-Language': 'en-US,en;q=0.9',
+  'Accept-Encoding': 'gzip, deflate, br',
+  'Cache-Control': 'no-cache',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Upgrade-Insecure-Requests': '1',
+};
+
 async function fetchText(url: string) {
   const startedAt = Date.now();
   console.log(`[fetch] GET ${url}`);
   const response = await fetch(url, {
     headers: {
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'User-Agent': 'DiscoverScraper/1.0 (+https://localhost)',
+      // Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      // 'User-Agent': 'DiscoverScraper/1.0 (+https://localhost)',
+      ...BROWSER_HEADERS,
     },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
@@ -231,7 +247,7 @@ function extractStoryContent(htmlText: string): string {
 
 async function enrichItemsWithContent(items: DiscoverItem[]): Promise<DiscoverItem[]> {
   console.log(`[enrich] starting content extraction for ${items.length} item(s)`);
-  const CONTENT_FETCH_CONCURRENCY = 2;
+  const CONTENT_FETCH_CONCURRENCY = env.scraperContentFetchConcurrency;
   const enriched: DiscoverItem[] = [];
   
   for (const group of chunk(items, CONTENT_FETCH_CONCURRENCY)) {
@@ -332,6 +348,7 @@ export async function scrapeAllSites() {
 
   // Extract full content from story links
   console.log(`[scrape-all] starting content extraction phase`);
+  await jitterDelay();
   const enrichedItems = await enrichItemsWithContent(allItems);
   const db = getDatabase();
   const updateStmt = db.prepare('UPDATE discover SET full_content = ? WHERE itemUrl = ?');

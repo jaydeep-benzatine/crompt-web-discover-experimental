@@ -17,6 +17,7 @@ function initializeSchema(db: Database.Database) {
       publishedAt TEXT,
       category TEXT NOT NULL,
       scrapedAt TEXT NOT NULL,
+      full_content TEXT,
       UNIQUE(source, itemUrl)
     );
 

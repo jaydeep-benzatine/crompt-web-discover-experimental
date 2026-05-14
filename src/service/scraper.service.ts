@@ -2,6 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { parse as parseHtmlDocument } from 'node-html-parser';
 import type { SiteConfig } from '../config/sites.js';
 import { sites } from '../config/sites.js';
+import { getDatabase } from '../db/database.js';
 import type { DiscoverItem } from './discover.service.js';
 import { saveDiscoverItems } from './discover.service.js';
 
@@ -195,6 +196,68 @@ function parseHtml(htmlText: string, site: SiteConfig): DiscoverItem[] {
   ];
 }
 
+function extractStoryContent(htmlText: string): string {
+  const doc = parseHtmlDocument(htmlText);
+  
+  // Try common article content selectors
+  const contentSelectors = [
+    'article',
+    '[role="main"]',
+    '.post-content',
+    '.article-content',
+    '.entry-content',
+    '.content',
+    'main',
+  ];
+  
+  let contentElement = null;
+  for (const selector of contentSelectors) {
+    contentElement = doc.querySelector(selector);
+    if (contentElement) break;
+  }
+  
+  // Fallback to body if no article element found
+  if (!contentElement) {
+    contentElement = doc.querySelector('body') || doc;
+  }
+  
+  // Extract and normalize text
+  const text = contentElement.textContent || '';
+  return normalizeText(text);
+}
+
+async function enrichItemsWithContent(items: DiscoverItem[]): Promise<DiscoverItem[]> {
+  console.log(`[enrich] starting content extraction for ${items.length} item(s)`);
+  const CONTENT_FETCH_CONCURRENCY = 2;
+  const enriched: DiscoverItem[] = [];
+  
+  for (const group of chunk(items, CONTENT_FETCH_CONCURRENCY)) {
+    const results = await Promise.all(
+      group.map(async (item) => {
+        try {
+          const { text } = await fetchText(item.itemUrl);
+          const fullContent = extractStoryContent(text);
+          console.log(`[enrich] extracted content from ${item.itemUrl} (${fullContent.length} chars)`);
+          return {
+            ...item,
+            full_content: fullContent.length > 0 ? fullContent : null,
+          };
+        } catch (error) {
+          console.warn(
+            `[enrich] failed to fetch content from ${item.itemUrl}:`,
+            error instanceof Error ? error.message : error,
+          );
+          return item;
+        }
+      }),
+    );
+    enriched.push(...results);
+  }
+  
+  console.log(`[enrich] completed content extraction`);
+  return enriched;
+}
+
 export async function scrapeSite(site: SiteConfig) {
   const urlToFetch = site.rss ?? site.url;
   const startedAt = Date.now();
@@ -263,6 +326,20 @@ export async function scrapeAllSites() {
   console.log(
     `Saved ${count} items into discover.db in ${Date.now() - startedAt}ms`,
   );
+
+  // Extract full content from story links
+  console.log(`[scrape-all] starting content extraction phase`);
+  const enrichedItems = await enrichItemsWithContent(allItems);
+  const db = getDatabase();
+  const updateStmt = db.prepare('UPDATE discover SET full_content = ? WHERE itemUrl = ?');
+  
+  for (const item of enrichedItems) {
+    if (item.full_content) {
+      updateStmt.run(item.full_content, item.itemUrl);
+    }
+  }
+  console.log(`[scrape-all] updated full_content for ${enrichedItems.length} item(s)`);
+
   return allItems;
 }
 

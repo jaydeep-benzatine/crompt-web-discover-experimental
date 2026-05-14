@@ -10,6 +10,7 @@ export type DiscoverItem = {
   publishedAt: string | null;
   category: string[];
   scrapedAt: string;
+  full_content?: string | null;
 };
 
 export type StoredDiscoverItem = DiscoverItem & {
@@ -66,9 +67,9 @@ export function saveDiscoverItems(items: DiscoverItem[]) {
   const db = getDatabase();
   const insert = db.prepare(`
     INSERT INTO discover
-      (source, sourceUrl, itemUrl, title, description, thumbnail, publishedAt, category, scrapedAt)
+      (source, sourceUrl, itemUrl, title, description, thumbnail, publishedAt, category, scrapedAt, full_content)
     VALUES
-      (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(source, itemUrl) DO UPDATE SET
       sourceUrl = excluded.sourceUrl,
       title = excluded.title,
@@ -76,7 +77,8 @@ export function saveDiscoverItems(items: DiscoverItem[]) {
       thumbnail = excluded.thumbnail,
       publishedAt = excluded.publishedAt,
       category = excluded.category,
-      scrapedAt = excluded.scrapedAt
+      scrapedAt = excluded.scrapedAt,
+      full_content = excluded.full_content
   `);
 
   const persist = db.transaction((records: DiscoverItem[]) => {
@@ -92,6 +94,7 @@ export function saveDiscoverItems(items: DiscoverItem[]) {
         item.publishedAt,
         JSON.stringify(item.category),
         item.scrapedAt ?? now,
+        item.full_content ?? null,
       );
     }
   });
@@ -167,4 +170,21 @@ export function listCategories() {
 
 export function listStories(options: StoryQueryOptions = {}) {
   return getStories(options);
+}
+
+export function getStoryByUrl(itemUrl: string): (StoredDiscoverItem & { full_content: string | null }) | null {
+  const row = getDatabase()
+    .prepare(`
+      SELECT id, source, sourceUrl, itemUrl, title, description, thumbnail, publishedAt, category, scrapedAt, full_content
+      FROM discover
+      WHERE itemUrl = ?
+      LIMIT 1
+    `)
+    .get(itemUrl) as (DiscoverRow & { full_content: string | null }) | undefined;
+
+  if (!row) return null;
+  return {
+    ...parseRow(row),
+    full_content: row.full_content ?? null,
+  };
 }

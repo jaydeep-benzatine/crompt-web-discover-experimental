@@ -9,6 +9,7 @@ type DiscoverFeedProps = {
   hasMore: boolean | undefined
   stories: Story[]
   sentinelRef: (node: HTMLDivElement | null) => void
+  onReadMore: (story: Story) => void
 }
 
 export function DiscoverFeed({
@@ -18,6 +19,7 @@ export function DiscoverFeed({
   hasMore,
   stories,
   sentinelRef,
+  onReadMore,
 }: DiscoverFeedProps) {
   if (error) {
     return (
@@ -45,7 +47,7 @@ export function DiscoverFeed({
     <>
       <div className="story-grid">
         {stories.map((story) => (
-          <StoryCard key={story.id} story={story} />
+          <StoryCard key={story.id} story={story} onReadMore={onReadMore} />
         ))}
       </div>
       <div className="scroll-sentinel" ref={sentinelRef} aria-hidden="true" />

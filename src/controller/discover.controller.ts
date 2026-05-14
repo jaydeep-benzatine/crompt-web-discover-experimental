@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { listCategories, listStories } from '../service/discover.service.js';
+import { getStoryByUrl, listCategories, listStories } from '../service/discover.service.js';
 import { runScraperCycle } from '../service/scraper.service.js';
 
 function parseNumber(value: unknown, fallback: number) {
@@ -26,6 +26,22 @@ export const storiesHandler: RequestHandler = (request, response) => {
       offset: parseNumber(request.query.offset, 0),
     }),
   );
+};
+
+export const storyHandler: RequestHandler = (request, response) => {
+  const itemUrl = String(request.query.url ?? '');
+  if (!itemUrl) {
+    response.status(400).json({ error: 'Missing url parameter' });
+    return;
+  }
+  
+  const story = getStoryByUrl(itemUrl);
+  if (!story) {
+    response.status(404).json({ error: 'Story not found' });
+    return;
+  }
+  
+  response.json(story);
 };
 
 export const scrapeHandler = asyncHandler(async (_request, response) => {

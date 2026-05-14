@@ -11,6 +11,7 @@ export type Story = {
   publishedAt: string | null
   category: string[]
   scrapedAt: string
+  full_content?: string | null
 }
 
 export type CategoriesResponse = {
@@ -95,6 +96,11 @@ export function fetchStories(params: StoryQueryParams) {
   }
 
   return requestJson<StoriesResponse>(`/stories?${query.toString()}`)
+}
+
+export function fetchStoryDetail(itemUrl: string) {
+  const query = new URLSearchParams({ url: itemUrl })
+  return requestJson<Story>(`/story?${query.toString()}`)
 }
 
 export function triggerScrape() {

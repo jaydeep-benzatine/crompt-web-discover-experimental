@@ -1,10 +1,25 @@
+import { useState } from 'react'
 import { useDiscoverFeed } from '../features/discover/hooks/use-discover-feed'
 import { CategoryTabs } from '../features/discover/components/category-tabs'
 import { DiscoverFeed } from '../features/discover/components/discover-feed'
 import { DiscoverHero } from '../features/discover/components/discover-hero'
+import { StoryDetailModal } from '../features/discover/components/story-detail-modal'
+import type { Story } from '../shared/api/discover-api'
 
 export function DiscoverPage() {
   const feed = useDiscoverFeed()
+  const [selectedStory, setSelectedStory] = useState<Story | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
+
+  const handleReadMore = (story: Story) => {
+    setSelectedStory(story)
+    setIsModalOpen(true)
+  }
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false)
+    setSelectedStory(null)
+  }
 
   return (
     <div className="app-shell">
@@ -38,8 +53,15 @@ export function DiscoverPage() {
           hasMore={feed.storiesQuery.hasNextPage}
           stories={feed.stories}
           sentinelRef={feed.setSentinelNode}
+          onReadMore={handleReadMore}
         />
       </section>
+
+      <StoryDetailModal
+        isOpen={isModalOpen}
+        story={selectedStory}
+        onClose={handleCloseModal}
+      />
     </div>
   )
 }

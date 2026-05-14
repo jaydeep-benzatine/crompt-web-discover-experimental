@@ -3,9 +3,16 @@ import { formatCategoryLabel } from '../../../shared/utils/format-category-label
 
 type StoryCardProps = {
   story: Story
+  onReadMore: (story: Story) => void
 }
 
-export function StoryCard({ story }: StoryCardProps) {
+export function StoryCard({ story, onReadMore }: StoryCardProps) {
+  const handleReadMore = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    onReadMore(story)
+  }
+
   return (
     <article className="story-card">
       <a href={story.itemUrl} target="_blank" rel="noreferrer" className="story-link">
@@ -27,6 +34,11 @@ export function StoryCard({ story }: StoryCardProps) {
       <div className="story-meta">
         <span>{story.publishedAt ? new Date(story.publishedAt).toLocaleString() : 'No publish date'}</span>
         <span>{story.category.map(formatCategoryLabel).join(', ')}</span>
+      </div>
+      <div className="story-actions">
+        <button className="read-more-button" onClick={handleReadMore}>
+          Read Full Article
+        </button>
       </div>
     </article>
   )

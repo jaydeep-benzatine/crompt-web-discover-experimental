@@ -22,8 +22,8 @@ function shutdown(signal: NodeJS.Signals) {
   });
 }
 
+const env = getEnv();
 export function startServer() {
-  const env = getEnv();
   const clientDistDir = path.resolve(process.cwd(), 'client/dist');
   const app = createApp({ clientDistDir });
 

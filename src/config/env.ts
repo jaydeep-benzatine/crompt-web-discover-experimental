@@ -1,28 +1,21 @@
-export type AppConfig = {
-  port: number;
-  host: string;
-  enableScraper: boolean;
-  scrapeIntervalMinutes: number;
-  databasePath: string;
-};
+import { z } from 'zod';
 
-function parseNumber(value: string | undefined, fallback: number) {
-  if (value === undefined) return fallback;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
+const configSchema = z.object({
+  port: z.coerce.number().int().positive().default(3000),
+  host: z.string().default('127.0.0.1'),
+  enableScraper: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
+  scrapeIntervalMinutes: z.coerce.number().int().positive().default(15),
+  databasePath: z.string().default('discover.db'),
+  scraperConcurrency: z.coerce.number().int().positive().default(3),
+  scraperFetchTimeoutMs: z.coerce.number().int().positive().default(15_000),
+  scraperMaxItemsPerSource: z.coerce.number().int().positive().default(10),
+});
 
-function parseBoolean(value: string | undefined, fallback = false) {
-  if (value === undefined) return fallback;
-  return value.trim().toLowerCase() === 'true';
-}
+export type AppConfig = z.infer<typeof configSchema>;
 
 export function getEnv(): AppConfig {
-  return {
-    port: parseNumber(process.env.PORT, 3000),
-    host: process.env.HOST ?? '127.0.0.1',
-    enableScraper: parseBoolean(process.env.ENABLE_SCRAPER),
-    scrapeIntervalMinutes: parseNumber(process.env.SCRAPE_INTERVAL_MINUTES, 15),
-    databasePath: process.env.DATABASE_PATH ?? 'discover.db',
-  };
+  return configSchema.parse(process.env);
 }

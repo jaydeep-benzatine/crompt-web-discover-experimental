@@ -5,10 +5,13 @@ import { sites } from '../config/sites.js';
 import { getDatabase } from '../db/database.js';
 import type { DiscoverItem } from './discover.service.js';
 import { saveDiscoverItems } from './discover.service.js';
+import { getEnv } from '../config/env.js';
 
-const MAX_ITEMS_PER_SOURCE = 5;
-const FETCH_TIMEOUT_MS = 15_000;
-const SCRAPER_CONCURRENCY = 3;
+const env = getEnv();
+
+const MAX_ITEMS_PER_SOURCE = env.scraperMaxItemsPerSource;
+const FETCH_TIMEOUT_MS = env.scraperFetchTimeoutMs;
+const SCRAPER_CONCURRENCY = env.scraperConcurrency;
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,

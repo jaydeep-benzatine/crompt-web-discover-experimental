@@ -11,24 +11,27 @@
     "dev:api": "tsx watch server.ts",
     "scrape": "tsx index.ts",
     "build": "bun run build:api && bun run build:client",
-    "build:api": "tsc -p tsconfig.json",
+    "build:api": "tsgo -p tsconfig.json",
     "build:client": "bun run --cwd client build",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "start": "node dist/server.js"
+    "typecheck": "tsgo --noEmit -p tsconfig.json",
+    "start": "node -r dotenv/config dist/server.js"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^25.7.0",
+    "@typescript/native-preview": "^7.0.0-dev.20260514.1",
     "tsx": "^4.21.0",
     "typescript": "^6.0.3"
   },
   "dependencies": {
     "better-sqlite3": "^12.10.0",
     "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "fast-xml-parser": "^5.8.0",
-    "node-html-parser": "^7.1.0"
+    "node-html-parser": "^7.1.0",
+    "zod": "^4.4.3"
   }
 }

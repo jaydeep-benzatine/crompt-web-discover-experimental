@@ -14,7 +14,7 @@
     "noUncheckedIndexedAccess": true,
     "resolveJsonModule": true,
     "declaration": true,
-    "sourceMap": true,
+    "sourceMap": false,
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "*.ts"],

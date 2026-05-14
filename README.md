@@ -4,12 +4,26 @@ A small news discovery app with a React/Vite client, an Express API, a feed scra
 
 The project uses Bun for package management and script running during development. Production runs on Node.js.
 
+## Backend Structure
+
+The backend now follows a layered `src/` layout:
+
+- `src/config` for environment and source configuration
+- `src/db` for database initialization
+- `src/repositories` for persistence and queries
+- `src/services` for scraping and business logic
+- `src/http` for controllers, routes, and middleware
+- `src/server.ts` for the HTTP bootstrap
+- `src/cli/scrape.ts` for the standalone scraper entrypoint
+
+The old root files remain as thin compatibility wrappers so existing scripts keep working.
+
 ## Requirements
 
 - Bun 1.3+
 - Node.js 24+
 
-Node 24 is required because the API uses the built-in `node:sqlite` module.
+Node 24+ is required for the modern ESM toolchain, built-in `fetch`, and `AbortSignal.timeout()`.
 
 ## Setup
 
@@ -68,6 +82,7 @@ Useful environment variables:
 - `HOST`: API host, default `127.0.0.1`.
 - `ENABLE_SCRAPER`: set to `true` to run scraper cycles inside the API process.
 - `SCRAPE_INTERVAL_MINUTES`: scraper interval when `ENABLE_SCRAPER=true`, default `15`.
+- `DATABASE_PATH`: SQLite database file path, default `discover.db`.
 
 ## API
 

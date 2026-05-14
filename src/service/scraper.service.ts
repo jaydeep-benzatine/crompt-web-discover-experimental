@@ -2,8 +2,8 @@ import { XMLParser } from 'fast-xml-parser';
 import { parse as parseHtmlDocument } from 'node-html-parser';
 import type { SiteConfig } from '../config/sites.js';
 import { sites } from '../config/sites.js';
-import type { DiscoverItem } from '../domain/discover.js';
-import { saveDiscoverItems } from '../repositories/discover.repository.js';
+import type { DiscoverItem } from './discover.service.js';
+import { saveDiscoverItems } from './discover.service.js';
 
 const MAX_ITEMS_PER_SOURCE = 5;
 const FETCH_TIMEOUT_MS = 15_000;

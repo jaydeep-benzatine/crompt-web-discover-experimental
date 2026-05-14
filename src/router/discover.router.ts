@@ -4,7 +4,7 @@ import {
   healthHandler,
   scrapeHandler,
   storiesHandler,
-} from '../controllers/discover.controller.js';
+} from '../controller/discover.controller.js';
 
 export function createDiscoverRouter() {
   const router = Router();

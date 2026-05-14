@@ -1,2 +1,1 @@
-export * from './src/domain/discover.js';
-export * from './src/repositories/discover.repository.js';
+export * from './src/service/discover.service.js';

@@ -6,14 +6,13 @@ The project uses Bun for package management and script running during developmen
 
 ## Backend Structure
 
-The backend now follows a layered `src/` layout:
+The backend uses a small `src/` layout:
 
 - `src/config` for environment and source configuration
 - `src/db` for database initialization
-- `src/repositories` for persistence and queries
-- `src/services` for scraping and business logic
-- `src/http` for controllers, routes, and middleware
-- `src/server.ts` for the HTTP bootstrap
+- `src/service` for discover persistence, queries, and scraping
+- `src/router`, `src/controller`, and `src/middleware` for the HTTP API
+- `src/app.ts` wires Express; `src/server.ts` starts the process
 - `src/cli/scrape.ts` for the standalone scraper entrypoint
 
 The old root files remain as thin compatibility wrappers so existing scripts keep working.

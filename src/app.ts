@@ -2,7 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { createDiscoverRouter } from './routes/discover.routes.js';
+import { createDiscoverRouter } from './router/discover.router.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestLogger } from './middleware/request-logger.js';
 

@@ -1,10 +1,33 @@
 import { getDatabase } from '../db/database.js';
-import type {
-  DiscoverItem,
-  StoryPage,
-  StoryQueryOptions,
-  StoredDiscoverItem,
-} from '../domain/discover.js';
+
+export type DiscoverItem = {
+  source: string;
+  sourceUrl: string;
+  itemUrl: string;
+  title: string;
+  description: string;
+  thumbnail: string | null;
+  publishedAt: string | null;
+  category: string[];
+  scrapedAt: string;
+};
+
+export type StoredDiscoverItem = DiscoverItem & {
+  id: number;
+};
+
+export type StoryQueryOptions = {
+  category?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type StoryPage = {
+  stories: StoredDiscoverItem[];
+  hasMore: boolean;
+  nextOffset: number;
+};
 
 type DiscoverRow = Omit<StoredDiscoverItem, 'category'> & {
   category: string;
@@ -136,4 +159,12 @@ export function getStories(options: StoryQueryOptions = {}): StoryPage {
 
 export function getAllItems() {
   return getStories({ limit: MAX_LIMIT, offset: 0 }).stories;
+}
+
+export function listCategories() {
+  return getUniqueCategories();
+}
+
+export function listStories(options: StoryQueryOptions = {}) {
+  return getStories(options);
 }

@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { listCategories, listStories, scrapeNow } from '../../services/discover.service.js';
+import { listCategories, listStories } from '../service/discover.service.js';
+import { runScraperCycle } from '../service/scraper.service.js';
 
 function parseNumber(value: unknown, fallback: number) {
   if (typeof value !== 'string') return fallback;
@@ -28,6 +29,6 @@ export const storiesHandler: RequestHandler = (request, response) => {
 };
 
 export const scrapeHandler = asyncHandler(async (_request, response) => {
-  const result = await scrapeNow();
-  response.json(result);
+  const items = await runScraperCycle();
+  response.json({ saved: items.length });
 });

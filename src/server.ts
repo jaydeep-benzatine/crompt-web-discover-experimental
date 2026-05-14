@@ -2,8 +2,8 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 import { getEnv } from './config/env.js';
 import { closeDatabase } from './db/database.js';
-import { createApp } from './http/app.js';
-import { startScraperScheduler } from './services/scraper.service.js';
+import { createApp } from './app.js';
+import { startScraperScheduler } from './service/scraper.service.js';
 
 let server: Server | undefined;
 let stopScraperScheduler: (() => void) | undefined;

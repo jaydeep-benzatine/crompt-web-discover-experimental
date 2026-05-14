@@ -1,5 +1,5 @@
 import { closeDatabase } from '../db/database.js';
-import { scrapeAllSites } from '../services/scraper.service.js';
+import { scrapeAllSites } from '../service/scraper.service.js';
 
 export async function runScrapeCli() {
   console.log('Starting discover scraper...');

@@ -1,1 +1,1 @@
-export * from './src/services/scraper.service.js';
+export * from './src/service/scraper.service.js';

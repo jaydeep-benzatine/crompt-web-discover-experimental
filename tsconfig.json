@@ -17,6 +17,6 @@
     "sourceMap": true,
     "types": ["node"]
   },
-  "include": ["*.ts"],
+  "include": ["src/**/*.ts", "*.ts"],
   "exclude": ["dist", "client", "node_modules"]
 }

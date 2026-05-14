@@ -1,53 +1,25 @@
-import Database from 'better-sqlite3';
-import path from 'node:path';
+import { drizzle } from 'drizzle-orm/mysql2';
+import type { MySql2Database } from 'drizzle-orm/mysql2';
+import mysql from 'mysql2/promise';
 import { getEnv } from '../config/env.js';
+import * as schema from './schema.js';
 
-let connection: Database.Database | undefined;
+let pool: mysql.Pool | undefined;
+let db: MySql2Database<typeof schema> | undefined;
 
-function initializeSchema(db: Database.Database) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS discover (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      source TEXT NOT NULL,
-      sourceUrl TEXT NOT NULL,
-      itemUrl TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT,
-      thumbnail TEXT,
-      publishedAt TEXT,
-      category TEXT NOT NULL,
-      scrapedAt TEXT NOT NULL,
-      full_content TEXT,
-      UNIQUE(source, itemUrl)
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_discover_dates
-      ON discover(publishedAt DESC, scrapedAt DESC);
-
-    CREATE INDEX IF NOT EXISTS idx_discover_source
-      ON discover(source);
-  `);
+export function getPool(): mysql.Pool {
+  pool ??= mysql.createPool(getEnv().DATABASE_URL);
+  return pool;
 }
 
-function createConnection() {
-  const databasePath = path.resolve(process.cwd(), getEnv().databasePath);
-  const db = new Database(databasePath);
-
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  db.pragma('busy_timeout = 5000');
-
-  initializeSchema(db);
+export function getDb() {
+  db ??= drizzle(getPool(), { schema, mode: 'default' });
   return db;
 }
 
-export function getDatabase(): Database.Database {
-  connection ??= createConnection();
-  return connection;
-}
-
-export function closeDatabase() {
-  if (!connection) return;
-  connection.close();
-  connection = undefined;
+export async function closeDatabase() {
+  if (!pool) return;
+  await pool.end();
+  pool = undefined;
+  db = undefined;
 }

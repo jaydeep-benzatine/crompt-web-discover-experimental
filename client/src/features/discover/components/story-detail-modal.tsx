@@ -23,8 +23,8 @@ export function StoryDetailModal({ isOpen, story, onClose }: StoryDetailModalPro
     }
 
     // If story already has full_content, use it
-    if (story.full_content) {
-      setFullContent(story.full_content)
+    if (story.fullContent) {
+      setFullContent(story.fullContent)
       setError(null)
       return
     }
@@ -35,7 +35,7 @@ export function StoryDetailModal({ isOpen, story, onClose }: StoryDetailModalPro
       setError(null)
       try {
         const detail = await fetchStoryDetail(story.itemUrl)
-        setFullContent(detail.full_content || null)
+        setFullContent(detail.fullContent || null)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load story content')
       } finally {

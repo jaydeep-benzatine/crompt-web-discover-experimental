@@ -1,18 +1,24 @@
+import 'dotenv/config';
 import { z } from 'zod';
 
 const configSchema = z.object({
-  port: z.coerce.number().int().positive().default(3000),
-  host: z.string().default('127.0.0.1'),
-  enableScraper: z
+  PORT: z.coerce.number().int().positive().default(3000),
+  HOST: z.string().default('127.0.0.1'),
+  ENABLE_SCRAPER: z
     .enum(['true', 'false'])
     .default('false')
     .transform((val) => val === 'true'),
-  scrapeIntervalMinutes: z.coerce.number().int().positive().default(15),
-  databasePath: z.string().default('discover.db'),
-  scraperConcurrency: z.coerce.number().int().positive().default(3),
-  scraperFetchTimeoutMs: z.coerce.number().int().positive().default(15_000),
-  scraperMaxItemsPerSource: z.coerce.number().int().positive().default(10),
-  scraperContentFetchConcurrency: z.coerce.number().int().positive().default(2),
+  SCRAPE_INTERVAL_MINUTES: z.coerce.number().int().positive().default(15),
+  DATABASE_URL: z
+    .string()
+    .min(
+      1,
+      'DATABASE_URL is required (e.g. mysql://user:pass@127.0.0.1:3306/discover)',
+    ),
+  SCRAPER_CONCURRENCY: z.coerce.number().int().positive().default(3),
+  SCRAPER_FETCH_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+  SCRAPER_MAX_ITEMS_PER_SOURCE: z.coerce.number().int().positive().default(10),
+  SCRAPER_CONTENT_FETCH_CONCURRENCY: z.coerce.number().int().positive().default(2),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

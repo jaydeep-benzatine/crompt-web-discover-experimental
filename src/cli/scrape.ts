@@ -10,6 +10,6 @@ export async function runScrapeCli() {
     console.error('Scraper failed:', error instanceof Error ? error.message : error);
     process.exitCode = 1;
   } finally {
-    closeDatabase();
+    await closeDatabase();
   }
 }

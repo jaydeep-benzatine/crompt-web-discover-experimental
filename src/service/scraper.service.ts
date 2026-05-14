@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { parse as parseHtmlDocument } from 'node-html-parser';
 import type { SiteConfig } from '../config/sites.js';
 import { sites } from '../config/sites.js';
-import { getDatabase } from '../db/database.js';
+import { updateFullContentByItemUrl } from '../db/queries/discover.js';
 import type { DiscoverItem } from './discover.service.js';
 import { saveDiscoverItems } from './discover.service.js';
 import { getEnv } from '../config/env.js';
@@ -10,9 +10,9 @@ import { jitterDelay } from '../utils/delay.js';
 
 const env = getEnv();
 
-const MAX_ITEMS_PER_SOURCE = env.scraperMaxItemsPerSource;
-const FETCH_TIMEOUT_MS = env.scraperFetchTimeoutMs;
-const SCRAPER_CONCURRENCY = env.scraperConcurrency;
+const MAX_ITEMS_PER_SOURCE = env.SCRAPER_MAX_ITEMS_PER_SOURCE;
+const FETCH_TIMEOUT_MS = env.SCRAPER_FETCH_TIMEOUT_MS;
+const SCRAPER_CONCURRENCY = env.SCRAPER_CONCURRENCY;
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -247,7 +247,7 @@ function extractStoryContent(htmlText: string): string {
 
 async function enrichItemsWithContent(items: DiscoverItem[]): Promise<DiscoverItem[]> {
   console.log(`[enrich] starting content extraction for ${items.length} item(s)`);
-  const CONTENT_FETCH_CONCURRENCY = env.scraperContentFetchConcurrency;
+  const CONTENT_FETCH_CONCURRENCY = env.SCRAPER_CONTENT_FETCH_CONCURRENCY;
   const enriched: DiscoverItem[] = [];
   
   for (const group of chunk(items, CONTENT_FETCH_CONCURRENCY)) {
@@ -259,7 +259,7 @@ async function enrichItemsWithContent(items: DiscoverItem[]): Promise<DiscoverIt
           console.log(`[enrich] extracted content from ${item.itemUrl} (${fullContent.length} chars)`);
           return {
             ...item,
-            full_content: fullContent.length > 0 ? fullContent : null,
+            fullContent: fullContent.length > 0 ? fullContent : null,
           };
         } catch (error) {
           console.warn(
@@ -280,7 +280,7 @@ async function enrichItemsWithContent(items: DiscoverItem[]): Promise<DiscoverIt
 export async function scrapeSite(site: SiteConfig) {
   const urlToFetch = site.rss ?? site.url;
   const startedAt = Date.now();
-  console.log(`[site] start ${site.name} (${urlToFetch})`);
+  // console.log(`[site] start ${site.name} (${urlToFetch})`);
 
   try {
     const { text, contentType } = await fetchText(urlToFetch);
@@ -288,17 +288,17 @@ export async function scrapeSite(site: SiteConfig) {
       contentType.includes('xml') ||
       urlToFetch.endsWith('.xml') ||
       text.trim().startsWith('<?xml');
-    console.log(
-      `[site] ${site.name} content-type=${contentType || 'unknown'} xml=${isXml}`,
-    );
+    // console.log(
+    //   `[site] ${site.name} content-type=${contentType || 'unknown'} xml=${isXml}`,
+    // );
 
     if (isXml) {
       const rssItems = parseRss(text, site.url, site.name, site.categories);
       if (rssItems.length > 0) {
-        console.log(`[site] done ${site.name} via rss in ${Date.now() - startedAt}ms`);
+        // console.log(`[site] done ${site.name} via rss in ${Date.now() - startedAt}ms`);
         return rssItems;
       }
-      console.log(`[site] ${site.name} rss returned 0 items, falling back to html`);
+      // console.log(`[site] ${site.name} rss returned 0 items, falling back to html`);
     }
   } catch (error) {
     console.warn(
@@ -310,7 +310,7 @@ export async function scrapeSite(site: SiteConfig) {
   try {
     const { text } = await fetchText(site.url);
     const htmlItems = parseHtml(text, site);
-    console.log(`[site] done ${site.name} via html in ${Date.now() - startedAt}ms`);
+    // console.log(`[site] done ${site.name} via html in ${Date.now() - startedAt}ms`);
     return htmlItems;
   } catch (error) {
     console.error(
@@ -325,40 +325,36 @@ export async function scrapeSite(site: SiteConfig) {
 export async function scrapeAllSites() {
   const allItems: DiscoverItem[] = [];
   const startedAt = Date.now();
-  console.log(
-    `[scrape-all] starting ${sites.length} source(s), concurrency=${SCRAPER_CONCURRENCY}`,
-  );
+  // console.log(
+  //   `[scrape-all] starting ${sites.length} source(s), concurrency=${SCRAPER_CONCURRENCY}`,
+  // );
 
   for (const group of chunk(sites, SCRAPER_CONCURRENCY)) {
     const results = await Promise.all(
       group.map(async (site) => {
-        console.log(`Scraping ${site.name}...`);
+        // console.log(`Scraping ${site.name}...`);
         const items = await scrapeSite(site);
-        console.log(`  -> Found ${items.length} item(s) for ${site.name}`);
+        // console.log(`  -> Found ${items.length} item(s) for ${site.name}`);
         return items;
       }),
     );
     allItems.push(...results.flat());
   }
 
-  const count = saveDiscoverItems(allItems);
-  console.log(
-    `Saved ${count} items into discover.db in ${Date.now() - startedAt}ms`,
-  );
+  const count = await saveDiscoverItems(allItems);
+  // console.log(`Saved ${count} items into MySQL in ${Date.now() - startedAt}ms`);
 
   // Extract full content from story links
-  console.log(`[scrape-all] starting content extraction phase`);
+  // console.log(`[scrape-all] starting content extraction phase`);
   await jitterDelay();
   const enrichedItems = await enrichItemsWithContent(allItems);
-  const db = getDatabase();
-  const updateStmt = db.prepare('UPDATE discover SET full_content = ? WHERE itemUrl = ?');
-  
+
   for (const item of enrichedItems) {
-    if (item.full_content) {
-      updateStmt.run(item.full_content, item.itemUrl);
+    if (item.fullContent) {
+      await updateFullContentByItemUrl(item.itemUrl, item.fullContent);
     }
   }
-  console.log(`[scrape-all] updated full_content for ${enrichedItems.length} item(s)`);
+  // console.log(`[scrape-all] updated full_content for ${enrichedItems.length} item(s)`);
 
   return allItems;
 }

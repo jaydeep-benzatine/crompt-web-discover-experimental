@@ -17,8 +17,9 @@ function shutdown(signal: NodeJS.Signals) {
   stopScraperScheduler?.();
 
   server?.close(() => {
-    closeDatabase();
-    process.exit(0);
+    void closeDatabase().finally(() => {
+      process.exit(0);
+    });
   });
 }
 
@@ -27,18 +28,19 @@ export function startServer() {
   const clientDistDir = path.resolve(process.cwd(), 'client/dist');
   const app = createApp({ clientDistDir });
 
-  server = app.listen(env.port, env.host, () => {
-    console.info(`API listening on http://${env.host}:${env.port}`);
+  server = app.listen(env.PORT, env.HOST, () => {
+    console.info(`API listening on http://${env.HOST}:${env.PORT}`);
 
-    if (env.enableScraper) {
-      stopScraperScheduler = startScraperScheduler(env.scrapeIntervalMinutes);
+    if (env.ENABLE_SCRAPER) {
+      stopScraperScheduler = startScraperScheduler(env.SCRAPE_INTERVAL_MINUTES);
     }
   });
 
   server.once('error', (error) => {
     console.error('[http] failed to start server:', error);
-    closeDatabase();
-    process.exit(1);
+    void closeDatabase().finally(() => {
+      process.exit(1);
+    });
   });
 
   process.once('SIGINT', shutdown);

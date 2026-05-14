@@ -1,4 +1,9 @@
-import { getDatabase } from '../db/database.js';
+import {
+  selectAllCategoryJson,
+  selectStoriesPage,
+  selectStoryByItemUrl,
+  upsertDiscoverItems,
+} from '../db/queries/discover.js';
 
 export type DiscoverItem = {
   source: string;
@@ -10,7 +15,7 @@ export type DiscoverItem = {
   publishedAt: string | null;
   category: string[];
   scrapedAt: string;
-  full_content?: string | null;
+  fullContent?: string | null;
 };
 
 export type StoredDiscoverItem = DiscoverItem & {
@@ -63,50 +68,12 @@ function normalizeOffset(value: number | undefined) {
   return Math.max(0, Math.floor(value ?? 0));
 }
 
-export function saveDiscoverItems(items: DiscoverItem[]) {
-  const db = getDatabase();
-  const insert = db.prepare(`
-    INSERT INTO discover
-      (source, sourceUrl, itemUrl, title, description, thumbnail, publishedAt, category, scrapedAt, full_content)
-    VALUES
-      (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(source, itemUrl) DO UPDATE SET
-      sourceUrl = excluded.sourceUrl,
-      title = excluded.title,
-      description = excluded.description,
-      thumbnail = excluded.thumbnail,
-      publishedAt = excluded.publishedAt,
-      category = excluded.category,
-      scrapedAt = excluded.scrapedAt,
-      full_content = excluded.full_content
-  `);
-
-  const persist = db.transaction((records: DiscoverItem[]) => {
-    const now = new Date().toISOString();
-    for (const item of records) {
-      insert.run(
-        item.source,
-        item.sourceUrl,
-        item.itemUrl,
-        item.title,
-        item.description,
-        item.thumbnail,
-        item.publishedAt,
-        JSON.stringify(item.category),
-        item.scrapedAt ?? now,
-        item.full_content ?? null,
-      );
-    }
-  });
-
-  persist(items);
-  return items.length;
+export async function saveDiscoverItems(items: DiscoverItem[]) {
+  return upsertDiscoverItems(items);
 }
 
-export function getUniqueCategories(): string[] {
-  const rows = getDatabase()
-    .prepare('SELECT category FROM discover')
-    .all() as Array<{ category: string }>;
+export async function getUniqueCategories(): Promise<string[]> {
+  const rows = await selectAllCategoryJson();
   const categorySet = new Set<string>();
 
   for (const row of rows) {
@@ -118,39 +85,15 @@ export function getUniqueCategories(): string[] {
   return ['all', ...Array.from(categorySet).sort()];
 }
 
-export function getStories(options: StoryQueryOptions = {}): StoryPage {
+export async function getStories(options: StoryQueryOptions = {}): Promise<StoryPage> {
   const category = options.category?.trim().toLowerCase();
   const search = options.search?.trim().toLowerCase();
   const limit = normalizeLimit(options.limit);
   const offset = normalizeOffset(options.offset);
-  const conditions: string[] = [];
-  const params: Array<string | number> = [];
+  const categoryFilter = category && category !== 'all' ? category : undefined;
+  const searchLower = search && search.length > 0 ? search : undefined;
 
-  if (category && category !== 'all') {
-    conditions.push(
-      'EXISTS (SELECT 1 FROM json_each(d.category) WHERE lower(value) = ?)',
-    );
-    params.push(category);
-  }
-
-  if (search) {
-    conditions.push(
-      "(lower(d.title) LIKE ? OR lower(COALESCE(d.description, '')) LIKE ? OR lower(d.source) LIKE ?)",
-    );
-    const term = `%${search}%`;
-    params.push(term, term, term);
-  }
-
-  const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  const rows = getDatabase()
-    .prepare(`
-      SELECT d.id, d.source, d.sourceUrl, d.itemUrl, d.title, d.description, d.thumbnail, d.publishedAt, d.category, d.scrapedAt
-      FROM discover d
-      ${whereClause}
-      ORDER BY d.publishedAt DESC, d.scrapedAt DESC
-      LIMIT ? OFFSET ?
-    `)
-    .all(...params, limit + 1, offset) as DiscoverRow[];
+  const rows = (await selectStoriesPage(limit, offset, categoryFilter, searchLower)) as DiscoverRow[];
 
   const stories = rows.slice(0, limit).map(parseRow);
   return {
@@ -160,27 +103,24 @@ export function getStories(options: StoryQueryOptions = {}): StoryPage {
   };
 }
 
-export function getAllItems() {
-  return getStories({ limit: MAX_LIMIT, offset: 0 }).stories;
+export async function getAllItems() {
+  return (await getStories({ limit: MAX_LIMIT, offset: 0 })).stories;
 }
 
-export function listCategories() {
+export async function listCategories() {
   return getUniqueCategories();
 }
 
-export function listStories(options: StoryQueryOptions = {}) {
+export async function listStories(options: StoryQueryOptions = {}) {
   return getStories(options);
 }
 
-export function getStoryByUrl(itemUrl: string): (StoredDiscoverItem & { full_content: string | null }) | null {
-  const row = getDatabase()
-    .prepare(`
-      SELECT id, source, sourceUrl, itemUrl, title, description, thumbnail, publishedAt, category, scrapedAt, full_content
-      FROM discover
-      WHERE itemUrl = ?
-      LIMIT 1
-    `)
-    .get(itemUrl) as (DiscoverRow & { full_content: string | null }) | undefined;
+export async function getStoryByUrl(
+  itemUrl: string,
+): Promise<(StoredDiscoverItem & { full_content: string | null }) | null> {
+  const row = (await selectStoryByItemUrl(itemUrl)) as
+    | (DiscoverRow & { full_content: string | null })
+    | undefined;
 
   if (!row) return null;
   return {

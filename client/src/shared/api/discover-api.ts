@@ -11,7 +11,7 @@ export type Story = {
   publishedAt: string | null
   category: string[]
   scrapedAt: string
-  full_content?: string | null
+  fullContent?: string | null
 }
 
 export type CategoriesResponse = {
